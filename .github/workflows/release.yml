@@ -1,0 +1,66 @@
+name: Release
+
+# A tag v<version> builds the porter for each platform and attaches the archives to a draft release of that tag.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64, archive: zip, run: true }
+          - { os: windows-latest, rid: win-arm64, archive: zip }
+          - { os: macos-latest, rid: osx-arm64, archive: tar.gz, run: true }
+          - { os: macos-latest, rid: osx-x64, archive: tar.gz }
+          - { os: ubuntu-latest, rid: linux-x64, archive: tar.gz, run: true }
+          - { os: ubuntu-latest, rid: linux-arm64, archive: tar.gz }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dotnet publish N2Porter.csproj -c Release -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true \
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version="$version" -o out
+          cp README.md LICENSE.md THIRD_PARTY_NOTICES.md out/
+          runtime=$(grep -A1 '"Microsoft.NETCore.App.Runtime.${{ matrix.rid }}"' obj/project.assets.json | tail -1 | grep -o '[0-9][0-9.]*[0-9]' | head -1)
+          roslyn=$(grep -o 'Microsoft.CodeAnalysis.CSharp" Version="[^"]*' N2Porter.csproj | cut -d'"' -f3)
+          cp ~/.nuget/packages/microsoft.netcore.app.runtime.${{ matrix.rid }}/$runtime/THIRD-PARTY-NOTICES.TXT out/dotnet-THIRD-PARTY-NOTICES.txt
+          cp ~/.nuget/packages/microsoft.codeanalysis.common/$roslyn/ThirdPartyNotices.rtf out/roslyn-ThirdPartyNotices.rtf
+      - name: Run
+        if: ${{ matrix.run }}
+        run: test "$(out/N2Porter --version | tr -d '\r')" = "${GITHUB_REF_NAME#v}"
+      - name: Archive
+        run: |
+          name="N2Porter-${GITHUB_REF_NAME#v}-${{ matrix.rid }}"
+          if [ "${{ matrix.archive }}" = zip ]; then (cd out && 7z a -tzip "../$name.zip" .); else tar -czf "$name.tar.gz" -C out .; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.rid }}
+          path: N2Porter-*.${{ matrix.archive }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: archives
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" archives/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
+            --title "N2Porter ${GITHUB_REF_NAME#v}"
