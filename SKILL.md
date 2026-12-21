@@ -126,7 +126,6 @@ In Netick 2, `AddInterestBoxArea` and `AddInterestGroup` were called every tick.
 ### 9. Settings, scenes, and disconnect lifecycle
 - **`NetickConfig` (`Assets/Netick/Resources/netickConfig.asset`):**
   - `ExtraInterpolationDelay` is now in **seconds**, not sync intervals. Convert the old value as `oldValue * ServerDivisor / TickRate`.
-  - `MaxConnections` counts **clients only** (for a host, one less than Netick 2's `MaxPlayers`), and `MaxPeers` must be strictly greater than `MaxConnections`.
   - `EnableAreaOfInterest` only toggles AoI grid cells; custom interest groups and `PerPeerRates` work even when it is off.
   - Check **Auto Get Prefabs** / `PrefabFolders` - peers with mismatched prefab lists or **Game Version** are refused as `Incompatible`.
 - **Client disconnect lifecycle:** A client sandbox stays alive after `Leave()`, kick, or disconnect (its objects are destroyed and it can `Connect` or `Reconnect()`). If the game expects the sandbox to shut down on disconnect, verify `sandbox.Shutdown()` is called in `OnDisconnectedFromServer`.

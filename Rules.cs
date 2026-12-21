@@ -49,7 +49,6 @@ static class Rules
         ["InterpolationSource.RemoteSnapshot"]         = "Remote",
         ["NetickStartMode.ReplayClient"]               = "Replay",
         ["StartMode.ReplayClient"]                     = "Replay",
-        ["NetickConfig.MaxPlayers"]                    = "MaxConnections",
         ["NetickConfig.MaxSendableDataSize"]           = "MaxStateBytesPerTick",
         ["NetickConfig.ServerDivisor"]                 = "SyncDivisor",
         ["NetickConfig.CustomGroupCount"]              = "CustomInterestGroupCount",
@@ -74,7 +73,7 @@ static class Rules
         ["GetPlayerEntity"]         = "GetPlayerObject",
         ["SetPlayerEntity"]         = "SetPlayerObject",
         ["IsIMEnabled"]             = "InterestManagement.AreaOfInterestEnabled",
-        ["MaxClients"]              = "Config.MaxConnections",
+        ["MaxClients"]              = "Config.MaxPlayers",
         ["GetWorldStateTotalSize"]  = "GetWorldStateTotalSize",
         ["GetWorldStateBlockSize"]  = "GetWorldStateBlockSize",
         ["GetWorldStateBlockCount"] = "GetWorldStateBlockCount",
@@ -152,7 +151,6 @@ static class Rules
     // Renames that keep compiling but mean something a little different: noted once in the report.
     public static readonly Dictionary<string, string> Notes = new()
     {
-        ["NetickConfig.MaxPlayers"]               = "`MaxConnections` counts clients only, so a host's is one less than its Netick 2 `MaxPlayers`.",
         ["NetworkBehaviour.OnInputSourceChanged"] = "`OnInputOwnerChanged` runs on every peer for every change; code that sets up the local player checks `IsInputOwner` first.",
     };
 
