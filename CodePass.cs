@@ -1026,8 +1026,17 @@ sealed class Rewriter : CSharpSyntaxRewriter
                 case "auto":
                     changed = true;
                     if (v != "true")
-                        Note("`[Smooth(false)]`: Netick 3 has no such switch. During `NetworkRender` the property reads its interpolated value, and " +
-                             "everywhere else the simulation's; `TryGetInterpolator` gives the interpolation for a curve of your own.");
+                    {
+                        bool angle = UsesAngleLerp(node);
+                        if (angle)
+                            parts.Add("angle: true");
+                        Note(angle
+                            ? "`[Smooth(false)]`: rewritten to `[Smooth(angle: true)]` because this class interpolates the property with `LerpAngle`. " +
+                              "During `NetworkRender` the property reads its angle-interpolated value directly; remove the manual `LerpAngle` call if no longer needed."
+                            : "`[Smooth(false)]`: Netick 3 has no such switch. During `NetworkRender` the property reads its interpolated value, and " +
+                              "everywhere else the simulation's; for angles wrapped at 360 degrees, use `[Smooth(angle: true)]`; `TryGetInterpolator` gives the interpolation for a custom curve.");
+                    }
+
                     break;
                 case "interpolationSource":
                     parts.Add($"source: {v}");
@@ -1049,6 +1058,35 @@ sealed class Rewriter : CSharpSyntaxRewriter
             return base.VisitAttribute(node);
         _r.Change($"`[{type}]` arguments");
         return node.WithArgumentList(parts.Count == 0 ? null : ParseAttributeArgumentList($"({string.Join(", ", parts)})"));
+    }
+
+    // True when the enclosing type interpolates this [Smooth(false)] property using LerpAngle.
+    static bool UsesAngleLerp(AttributeSyntax attr)
+    {
+        if (attr.FirstAncestorOrSelf<PropertyDeclarationSyntax>() is not { } prop ||
+            prop.FirstAncestorOrSelf<TypeDeclarationSyntax>() is not { } decl)
+            return false;
+        string name = prop.Identifier.Text;
+        bool hasLerpAngle = false, hasPropInterp = false;
+        foreach (var inv in decl.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            string called = inv.Expression switch
+            {
+                MemberAccessExpressionSyntax ma => ma.Name.Identifier.Text,
+                IdentifierNameSyntax id => id.Identifier.Text,
+                _ => null
+            };
+            if (called == "LerpAngle")
+                hasLerpAngle = true;
+            else if (called is "FindInterpolator" or "TryGetInterpolator")
+            {
+                string args = inv.ArgumentList.ToString();
+                if (args.Contains($"nameof({name})") || args.Contains($"\"{name}\""))
+                    hasPropInterp = true;
+            }
+        }
+
+        return hasLerpAngle && hasPropInterp;
     }
 
     // Netick 2's RPCs are unreliable unless they say otherwise, and Netick 3's reliable: write Netick 2's default out.

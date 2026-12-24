@@ -97,7 +97,8 @@ static class AssetPass
         // Assets that ship inside Netick 2 (its transport), by GUID: one the project uses is copied into it.
         var n2Assets = new Dictionary<string, string>();
         var used     = new SortedSet<string>();
-        foreach (string f in Files(p.Netick2, "*.asset").Where(f => File.Exists(f + ".meta")))
+        foreach (string f in Files(p.Netick2, "*.asset").Where(f => File.Exists(f + ".meta") &&
+                                                                    !Path.GetFileName(f).Equals("netickConfig.asset", StringComparison.OrdinalIgnoreCase)))
             n2Assets.TryAdd(Guid(f + ".meta"), f);
 
         string assets = Path.Combine(p.Root, "Assets");
@@ -169,7 +170,8 @@ static class AssetPass
 
         foreach (string f in Files(assets, "*").Where(f => f.EndsWith(".unity") || f.EndsWith(".prefab") || f.EndsWith(".asset") || f.EndsWith(".preset")))
         {
-            if (f.StartsWith(p.Netick2 + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            if (f.StartsWith(p.Netick2 + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                !Path.GetFileName(f).Equals("netickConfig.asset", StringComparison.OrdinalIgnoreCase))
                 continue;
             byte[] raw = File.ReadAllBytes(f);
             if (raw.Length < 5 || Encoding.ASCII.GetString(raw, 0, 5) != "%YAML")
